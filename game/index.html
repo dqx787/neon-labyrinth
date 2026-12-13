@@ -101,7 +101,7 @@
       <h2>How to Play</h2>
       <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move<br>
       Swipe on touch screens · Click a cell to pathfind there<br>
-      <kbd>H</kbd> hint · <kbd>R</kbd> new maze · Hold a key to glide
+      <kbd>H</kbd> hint · <kbd>R</kbd> new maze · <kbd>P</kbd> pause · Hold a key to glide
     </div>
   </div>
 </div>
@@ -117,7 +117,7 @@ const $=id=>document.getElementById(id);
 const DIFF={easy:{base:11,gems:3},normal:{base:15,gems:5},hard:{base:21,gems:8}};
 let diff='normal',level=1,cols=0,rows=0,cells=[],player={x:0,y:0},exit={x:0,y:0};
 let gems=new Set(),gemsGot=0,gemsTotal=0,steps=0,startedAt=null,elapsed=0,timerId=null,finished=false;
-let explored=new Set(),trail=[],hintPath=null,hintUntil=0,soundOn=true,audioCtx=null;
+let explored=new Set(),trail=[],hintPath=null,hintUntil=0,soundOn=true,audioCtx=null,paused=false;
 let px=0,py=0,tx=0,ty=0,particles=[],shake=0,portalPulse=0;
 const key=(x,y)=>x+','+y;
 
@@ -196,7 +196,7 @@ function newGame(keepLevel){
   cand.sort(()=>Math.random()-0.5);
   gemsTotal=Math.min(DIFF[diff].gems+Math.floor((level-1)/2),cand.length);
   for(let i=0;i<gemsTotal;i++)gems.add(key(cand[i][0],cand[i][1]));
-  steps=0;elapsed=0;startedAt=null;finished=false;hintPath=null;
+  steps=0;elapsed=0;startedAt=null;finished=false;hintPath=null;paused=false;
   explored=new Set([key(0,0)]);trail=[[0,0]];particles=[];
   px=tx=0;py=ty=0;
   clearInterval(timerId);timerId=null;
@@ -242,7 +242,7 @@ const sfx={
 /* ---------- movement ---------- */
 const DIRS={up:[0,-1,0],right:[1,0,1],down:[0,1,2],left:[-1,0,3]};
 function tryMove(dir){
-  if(finished)return false;
+  if(finished||paused)return false;
   const[dx,dy,wi]=DIRS[dir];
   if(cells[player.y][player.x].w[wi]){shake=4;sfx.bump();return false;}
   startTimer();
@@ -405,6 +405,7 @@ document.addEventListener('keydown',e=>{
   if(KEYMAP[e.code]){e.preventDefault();if(held!==KEYMAP[e.code]){held=KEYMAP[e.code];glide(held);}}
   else if(e.code==='KeyH')showHint();
   else if(e.code==='KeyR')newGame(true);
+  else if(e.code==='KeyP')togglePause();
   else if(e.code==='Enter'&&finished)nextLevel();
 });
 document.addEventListener('keyup',e=>{if(KEYMAP[e.code]===held){held=null;clearTimeout(heldTimer);}});
@@ -444,6 +445,12 @@ function showHint(){
   steps+=3; // hints cost steps — skill still matters
   toast('💡 Hint shown (+3 steps)');
   updateStats();
+}
+function togglePause(){
+  if(finished)return;
+  paused=!paused;
+  if(paused){clearInterval(timerId);timerId=null;held=null;clearTimeout(heldTimer);toast('⏸ Paused — press P to resume');}
+  else{startedAt=null;startTimer();toast('▶ Resumed');}
 }
 function nextLevel(){level++;newGame(true);toast('Level '+level+' — bigger maze, more gems!');}
 $('btnHint').onclick=showHint;
